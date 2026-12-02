@@ -55,9 +55,9 @@ MESSAGES=(
     "chore(sync): update repository sync checkpoint"
 )
 
-# Pull latest changes to avoid conflicts and ensure on main branch
-git checkout -B main origin/main 2>/dev/null || git checkout main 2>/dev/null || true
-git pull --rebase origin main || true
+# Ensure on main branch without discarding local commits, then sync with origin
+git checkout main 2>/dev/null || true
+git pull --rebase --autostash origin main || true
 
 for ((i = 1; i <= COMMIT_COUNT; i++)); do
     TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
@@ -73,5 +73,15 @@ for ((i = 1; i <= COMMIT_COUNT; i++)); do
 done
 
 echo "==> Pushing $COMMIT_COUNT commits to origin main..."
-git push origin HEAD:main
+for attempt in 1 2 3; do
+    if git push origin HEAD:main; then
+        break
+    fi
+    if [ "$attempt" -eq 3 ]; then
+        echo "==> Failed to push after 3 attempts." >&2
+        exit 1
+    fi
+    echo "==> Push failed (attempt $attempt/3), retrying in 10s..."
+    sleep 10
+done
 echo "==> Successfully completed and pushed $COMMIT_COUNT commits!"
