@@ -19,9 +19,48 @@ export GIT_AUTHOR_NAME="$AUTHOR_NAME"
 export GIT_AUTHOR_EMAIL="$AUTHOR_EMAIL"
 export GIT_COMMITTER_NAME="$AUTHOR_NAME"
 export GIT_COMMITTER_EMAIL="$AUTHOR_EMAIL"
+export GIT_TERMINAL_PROMPT=0
+
+STAMP_FILE="$HOME/.bachat_autocommit_date"
+DAILY_MODE=false
+if [ "${1:-}" = "--daily" ]; then
+    DAILY_MODE=true
+    shift
+fi
+
+push_with_retry() {
+    for attempt in 1 2 3; do
+        if git push origin HEAD:main; then
+            return 0
+        fi
+        if [ "$attempt" -eq 3 ]; then
+            echo "==> Failed to push after 3 attempts." >&2
+            return 1
+        fi
+        echo "==> Push failed (attempt $attempt/3), retrying in 10s..."
+        sleep 10
+    done
+}
+
+if [ "$DAILY_MODE" = true ]; then
+    git checkout main 2>/dev/null || true
+    AHEAD_COUNT=$(git rev-list --count origin/main..HEAD 2>/dev/null || echo 0)
+    if [ "$AHEAD_COUNT" -gt 0 ]; then
+        echo "==> Found $AHEAD_COUNT unpushed commit(s). Pushing to origin main..."
+        push_with_retry
+    fi
+
+    TODAY=$(date +"%Y-%m-%d")
+    CURRENT_HHMM=$((10#$(date +"%H%M")))
+    LAST_DATE=$(cat "$STAMP_FILE" 2>/dev/null || echo "")
+
+    if [ "$CURRENT_HHMM" -lt 1015 ] || [ "$LAST_DATE" = "$TODAY" ]; then
+        exit 0
+    fi
+fi
 
 # Determine commit count: use argument if provided, otherwise random number between 2 and 19
-if [ -n "$1" ]; then
+if [ -n "${1:-}" ]; then
     COMMIT_COUNT="$1"
 else
     # RANDOM % 18 generates 0..17; adding 2 yields range [2..19]
@@ -72,16 +111,10 @@ for ((i = 1; i <= COMMIT_COUNT; i++)); do
     sleep 1
 done
 
+if [ "$DAILY_MODE" = true ]; then
+    echo "$TODAY" > "$STAMP_FILE"
+fi
+
 echo "==> Pushing $COMMIT_COUNT commits to origin main..."
-for attempt in 1 2 3; do
-    if git push origin HEAD:main; then
-        break
-    fi
-    if [ "$attempt" -eq 3 ]; then
-        echo "==> Failed to push after 3 attempts." >&2
-        exit 1
-    fi
-    echo "==> Push failed (attempt $attempt/3), retrying in 10s..."
-    sleep 10
-done
+push_with_retry
 echo "==> Successfully completed and pushed $COMMIT_COUNT commits!"
