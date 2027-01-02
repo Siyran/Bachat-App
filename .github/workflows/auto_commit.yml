@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       commits_count:
-        description: 'Number of commits to create (leave blank for random 2-19)'
+        description: 'Number of commits to create (leave blank for random 10-30)'
         required: false
         default: ''
 

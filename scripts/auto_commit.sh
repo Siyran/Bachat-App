@@ -59,12 +59,12 @@ if [ "$DAILY_MODE" = true ]; then
     fi
 fi
 
-# Determine commit count: use argument if provided, otherwise random number between 2 and 19
+# Determine commit count: use argument if provided, otherwise random number between 10 and 30
 if [ -n "${1:-}" ]; then
     COMMIT_COUNT="$1"
 else
-    # RANDOM % 18 generates 0..17; adding 2 yields range [2..19]
-    COMMIT_COUNT=$(( (RANDOM % 18) + 2 ))
+    # RANDOM % 21 generates 0..20; adding 10 yields range [10..30]
+    COMMIT_COUNT=$(( (RANDOM % 21) + 10 ))
 fi
 
 echo "==> Running automated commits generator..."
